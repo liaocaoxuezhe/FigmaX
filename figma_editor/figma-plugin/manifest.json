@@ -1,0 +1,18 @@
+{
+  "name": "figma_editor",
+  "id": "1604709694403650568",
+  "api": "1.0.0",
+  "main": "code.js",
+  "ui": "ui.html",
+  "editorType": ["figma"],
+  "documentAccess": "dynamic-page",
+  "permissions": ["teamlibrary"],
+  "networkAccess": {
+    "allowedDomains": [
+      "ws://localhost:3055",
+      "https://*.figma.com",
+      "https://api.figma.com"
+    ],
+    "reasoning": "WebSocket to local MCP server (localhost:3055) and Figma REST API for library metadata reads"
+  }
+}
