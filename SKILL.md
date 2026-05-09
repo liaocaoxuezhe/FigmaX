@@ -1,9 +1,9 @@
 ---
-name: liaocao-figma-skill
+name: liaocao-figmaX
 description: 在 Figma 桌面端通过对话式 Agent（Claude Code / Cursor / Codex）进行平面/界面设计的工作流。组合使用 Figma 官方 MCP（读取上下文、截图、设计令牌）与 figma_editor MCP（往画布写入：创建画框、文本、矢量、自动布局、变量、组件、导出）。适用于公众号封面、小红书卡片、海报、Banner、Web 落地页 mockup、产品界面等以 Figma 为最终产出的场景。当用户提到"在 Figma 里画"、"做一张封面/海报/卡片"、"调整 Figma 画布"、"导出 PNG/SVG"、"基于现有 Figma 文件二次创作"时触发。
 ---
 
-# liaocao-figma-skill
+# liaocao-figmaX
 
 让 Agent 在 Figma 画布上完成"读 → 想 → 画 → 校对 → 导出"的完整闭环。
 

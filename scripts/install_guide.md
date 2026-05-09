@@ -1,6 +1,6 @@
 # 安装详解
 
-本指南帮你把 `liaocao-figma-skill` 跑起来。完成后你就能在 Claude Code / Cursor / Codex 里聊天指挥 Figma 画稿。
+本指南帮你把 `liaocao-figmaX` 跑起来。完成后你就能在 Claude Code / Cursor / Codex 里聊天指挥 Figma 画稿。
 
 ## 0. 总览
 
@@ -102,7 +102,7 @@ Figma 官方提供一个 MCP，用于读取设计上下文。Claude Code 用户�
 
 ### 4.1 直接放进项目（最快）
 
-把 `liaocao-figma-skill/` 整个目录放到任意位置：
+把 `liaocao-figmaX/` 整个目录放到任意位置：
 
 - Claude Code：放进项目根，`.claude/skills/figma-access/` 会被自动识别。
 - Cursor：放进项目根，`.cursor/rules/figma-access.mdc` 会被自动加载。
@@ -114,10 +114,10 @@ Figma 官方提供一个 MCP，用于读取设计上下文。Claude Code 用户�
 
 ```bash
 # 验证 + 打包
-python /path/to/skill-creator/scripts/package_skill.py /path/to/liaocao-figma-skill
+python /path/to/skill-creator/scripts/package_skill.py /path/to/liaocao-figmaX
 ```
 
-会生成 `liaocao-figma-skill.zip`，分发给其他用户解压使用。
+会生成 `liaocao-figmaX.zip`，分发给其他用户解压使用。
 
 ### 4.3 装进全局
 
@@ -130,7 +130,7 @@ python /path/to/skill-creator/scripts/package_skill.py /path/to/liaocao-figma-sk
 ### 5.1 跑自检脚本
 
 ```bash
-cd liaocao-figma-skill
+cd liaocao-figmaX
 ./scripts/check_connection.sh
 ```
 

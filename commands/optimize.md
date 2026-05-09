@@ -40,7 +40,7 @@
 询问用户："这个改动是**只对你自己生效**（保留为本仓库私货），还是**所有人都该有**（PR 回上游）？"
 
 - 私货 → 直接 commit 到本地副本即可。
-- 通用 → 提示用户最后开 PR 到 https://github.com/liaocaoxuezhe/liaocao-figma-skill。
+- 通用 → 提示用户最后开 PR 到 https://github.com/liaocaoxuezhe/liaocao-figmaX。
 
 ### 4. 执行改动
 

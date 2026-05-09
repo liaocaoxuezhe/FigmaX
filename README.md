@@ -1,10 +1,10 @@
-# liaocao-figma-skill
+# liaocao-figmaX
 
 > 在 Claude Code / Cursor / Codex 里聊天，让 Agent 直接在你的 Figma 画布上画稿、改稿、出图。
 
 [English](README.md) · 简体中文
 
-`liaocao-figma-skill` 是一个跨 AI 客户端的 **Skill**（技能包），把"和 AI 聊设计需求 → AI 在 Figma 里把稿子画出来"这条路打通成一份**可分发、可复用、可定制**的工作流。
+`liaocao-figmaX` 是一个跨 AI 客户端的 **Skill**（技能包），把"和 AI 聊设计需求 → AI 在 Figma 里把稿子画出来"这条路打通成一份**可分发、可复用、可定制**的工作流。
 
 它依赖两个 MCP 服务：
 
@@ -32,7 +32,7 @@ Figma 桌面端画布
 ## 项目结构
 
 ```
-liaocao-figma-skill/
+liaocao-figmaX/
 ├── SKILL.md                     # 技能主体，Agent 触发后读它
 ├── README.md                    # 本文件
 ├── AGENTS.md                    # Codex CLI 入口
@@ -98,16 +98,16 @@ git clone https://github.com/liaocaoxuezhe/figma_editor.git
 
 ### 3. 安装本 Skill
 
-把整个 `liaocao-figma-skill/` 目录放到你的项目里，或打包后通过对应客户端的 Skill/Rule 安装机制装进全局。
+把整个 `liaocao-figmaX/` 目录放到你的项目里，或打包后通过对应客户端的 Skill/Rule 安装机制装进全局。
 
 打包：
 
 ```bash
 # 在 skill-creator 目录下
-python scripts/package_skill.py /path/to/liaocao-figma-skill
+python scripts/package_skill.py /path/to/liaocao-figmaX
 ```
 
-会生成 `liaocao-figma-skill.zip`，分发给其他用户解压使用即可。
+会生成 `liaocao-figmaX.zip`，分发给其他用户解压使用即可。
 
 ### 4. 验证连接
 
