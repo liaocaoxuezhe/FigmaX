@@ -1,0 +1,50 @@
+---
+description: 用 Cursor 对话指挥在 Figma 画布上做封面/海报/卡片/界面设计。Pre-flight 检查 figma_editor 与 Figma 官方 MCP，按 SKILL.md 工作流读环境-选风格-选版式-写画布-截图自检-导出。
+globs:
+alwaysApply: false
+---
+
+# figma-access（Cursor Rule）
+
+本规则是仓库根 [`SKILL.md`](../../SKILL.md) 的 Cursor 入口。完整正文以 `SKILL.md` 为准。
+
+## 触发场景
+
+用户提到："在 Figma 里画 / 做封面 / 做海报 / 做小红书卡片 / 调整画布 / 导出 PNG/SVG / 按这个 figma URL 改" 等。
+
+## 起手必做
+
+1. 调 `figma_editor.get_connection_status`，确认 `connected: true && pluginConnected: true`。
+2. 用户给了 figma.com URL → 调 `mcp__plugin_figma_figma__get_design_context` 读现状。
+3. 不读 `assets/design.md` 不动笔；不选 `references/layouts.md` 里的版式不下手。
+
+## 标准工作流
+
+```
+意图 → 读环境 → 选风格 → 选版式 → 落画布 → 截图自检 → 迭代 → 走 checklist → 导出
+```
+
+具体每一步看 `SKILL.md`。
+
+## 工具分工
+
+- **读** Figma：`mcp__plugin_figma_figma__*`（官方）
+- **写** Figma：`figma_editor.*`
+
+## 写画布要点
+
+- 颜色/字号/间距 → 先建 `create_variable_collection` + `create_variable`，节点用 `bind_variable`，**不要写死 hex/px**。
+- 排版 → `set_auto_layout`，**不用绝对坐标**。
+- 每完成一个区块 → 调 `mcp__plugin_figma_figma__get_screenshot` 看效果。
+- 完工前 → 对照 `assets/checklist.md` 自检。
+
+## 资源索引
+
+- 工作流详解：`SKILL.md`（仓库根）
+- 排错：`commands/faq.md`
+- 安装详解：`scripts/install_guide.md`
+- 设计系统主张：`assets/design.md`
+- 自检清单：`assets/checklist.md`
+- 版式与尺寸：`references/layouts.md`
+- 技能优化：`commands/optimize.md`
+- 模板沉淀：`commands/save_template.md`

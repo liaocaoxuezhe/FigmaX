@@ -803,8 +803,14 @@
   <script>
     // ─── State ───────────────────────────────────────────────────────────────
     const WS_URL = 'ws://localhost:3055';
+    const pluginInstanceId = typeof crypto !== 'undefined' && crypto.randomUUID
+      ? crypto.randomUUID()
+      : 'plugin-' + Date.now() + '-' + Math.random().toString(16).slice(2);
+    const pluginStartedAt = new Date().toISOString();
     let ws;
     let commandCount = 0;
+    let pluginEnvironment = { fileName: null, pageName: null };
+    let reconnectEnabled = true;
 
     // ─── UI Helpers ──────────────────────────────────────────────────────────
     const $ = (id) => document.getElementById(id);
@@ -1249,6 +1255,23 @@
       }, '*');
     }
 
+    function requestPluginEnvironment() {
+      parent.postMessage({
+        pluginMessage: { type: 'load_plugin_environment' }
+      }, '*');
+    }
+
+    function sendPluginIdentityUpdate() {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({
+        type: 'plugin_identity_update',
+        pluginInstanceId: pluginInstanceId,
+        fileName: pluginEnvironment.fileName,
+        pageName: pluginEnvironment.pageName,
+        startedAt: pluginStartedAt,
+      }));
+    }
+
     // ─── Handshake Key (must match MCP server) ────────────────────────────────
     const _a='fgsr',_b='7x9K',_c='mQ3p',_d='Wv2R',_e='nL8j',_f='Ht5Y',_g='cD4s',_h='bA6e';
     const HK = [_a,_b,_c,_d,_e,_f,_g,_h].join('');
@@ -1352,7 +1375,14 @@
           if (data.type === 'handshake_challenge' && data.nonce) {
             addLog('Handshake challenge received');
             const hash = hmacSHA256(HK, data.nonce);
-            ws.send(JSON.stringify({ type: 'handshake_response', hash: hash }));
+            ws.send(JSON.stringify({
+              type: 'handshake_response',
+              hash: hash,
+              pluginInstanceId: pluginInstanceId,
+              fileName: pluginEnvironment.fileName,
+              pageName: pluginEnvironment.pageName,
+              startedAt: pluginStartedAt,
+            }));
             return;
           }
 
@@ -1360,6 +1390,7 @@
             authenticated = true;
             setStatus('connected', 'Connected');
             addLog('Authenticated ✓');
+            sendPluginIdentityUpdate();
             return;
           }
 
@@ -1406,11 +1437,18 @@
         }
       };
 
-      ws.onclose = () => {
+      ws.onclose = (event) => {
         authenticated = false;
+        const reason = event.reason ? ' — ' + event.reason : '';
+        addLog('Connection closed' + reason);
+        if (event.code === 4004) {
+          reconnectEnabled = false;
+          setStatus('disconnected', 'Another plugin panel is active');
+          addLog('This panel will not reconnect automatically. Close the active panel before reconnecting here.');
+          return;
+        }
         setStatus('disconnected', 'Disconnected — reconnecting in 3s...');
-        addLog('Connection closed');
-        setTimeout(connect, 3000);
+        if (reconnectEnabled) setTimeout(connect, 3000);
       };
 
       ws.onerror = (e) => {
@@ -1431,6 +1469,15 @@
         return;
       }
 
+      if (msg.type === 'plugin_environment') {
+        pluginEnvironment = {
+          fileName: msg.fileName || null,
+          pageName: msg.pageName || null,
+        };
+        sendPluginIdentityUpdate();
+        return;
+      }
+
       // Command response — forward to MCP server
       if (msg.id) {
         if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1444,8 +1491,9 @@
     };
 
     // ─── Init ────────────────────────────────────────────────────────────────
-    connect();
-    requestSettings();
+      connect();
+      requestSettings();
+      requestPluginEnvironment();
   </script>
 </body>
 </html>

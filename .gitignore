@@ -8,11 +8,9 @@ Thumbs.db
 *.swp
 *.swo
 
-# Claude / Copilot / Cursor
-.claude/
-.cursor/
-.codex/
-.agents/
+# Claude / Copilot / Cursor — 目录本身纳入版本控制，仅排除敏感配置
+.codex/config.toml
+.claude/worktrees
 
 # Python
 __pycache__/
@@ -52,3 +50,5 @@ logs
 
 # Misc
 .mcp.json
+test/
+docs/

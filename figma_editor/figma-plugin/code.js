@@ -3,6 +3,11 @@
 // (which connects to the MCP server via WebSocket) and executes Figma API calls.
 
 figma.showUI(__html__, { width: 340, height: 440, themeColors: true });
+figma.ui.postMessage({
+  type: 'plugin_environment',
+  fileName: figma.root && figma.root.name ? figma.root.name : null,
+  pageName: figma.currentPage && figma.currentPage.name ? figma.currentPage.name : null,
+});
 
 // ─── Startup: Clean up stale agent cursors from previous sessions ───────────
 (function() {
@@ -98,6 +103,14 @@ function base64ToBytes(base64) {
     bytes[i] = binary.charCodeAt(i);
   }
   return bytes;
+}
+
+function postPluginEnvironment() {
+  figma.ui.postMessage({
+    type: 'plugin_environment',
+    fileName: figma.root && figma.root.name ? figma.root.name : null,
+    pageName: figma.currentPage && figma.currentPage.name ? figma.currentPage.name : null,
+  });
 }
 
 function serializeNode(node, depth, maxDepth) {
@@ -1817,6 +1830,10 @@ figma.ui.onmessage = async (msg) => {
   if (msg.type === 'load_settings') {
     var settings = await figma.clientStorage.getAsync('figma_editor_settings');
     figma.ui.postMessage({ type: 'settings_loaded', settings: settings || {} });
+    return;
+  }
+  if (msg.type === 'load_plugin_environment') {
+    postPluginEnvironment();
     return;
   }
 

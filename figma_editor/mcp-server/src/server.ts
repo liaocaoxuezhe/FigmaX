@@ -56,6 +56,7 @@ interface PendingRequest {
   resolve: (value: unknown) => void;
   reject: (reason: Error) => void;
   timeout: NodeJS.Timeout;
+  pluginWs?: WebSocket;
 }
 
 interface BridgeStatus {
@@ -64,10 +65,21 @@ interface BridgeStatus {
   pluginConnected: boolean;
   agentProxyCount: number;
   queuedCommands: number;
+  serverInstanceId: string;
+  serverPid: number;
+  activePlugin: PluginIdentity | null;
+}
+
+interface PluginIdentity {
+  instanceId: string | null;
+  fileName: string | null;
+  pageName: string | null;
+  startedAt: string | null;
 }
 
 class FigmaEditorBridge {
   private pluginWs: WebSocket | null = null;
+  private activePlugin: PluginIdentity | null = null;
   private agentWs: WebSocket | null = null;
   private agentSockets = new Set<WebSocket>();
   private pendingRequests = new Map<string, PendingRequest>();
@@ -76,6 +88,7 @@ class FigmaEditorBridge {
   private ready: Promise<void>;
   private commandQueue: Promise<void> = Promise.resolve();
   private queuedCommands = 0;
+  private serverInstanceId = randomUUID();
 
   constructor(port: number) {
     this.ready = this.start(port);
@@ -156,15 +169,23 @@ class FigmaEditorBridge {
                   return;
                 }
 
-                // Close any previous Figma plugin connection. Agent proxy
-                // connections stay open and keep sharing the same hub.
+                const pluginIdentity = this.getPluginIdentity(msg);
+
+                // Keep one Figma plugin panel active. Multiple plugin UIs all
+                // reconnect every few seconds, so replacement-on-connect makes
+                // them evict each other forever.
                 if (this.pluginWs && this.pluginWs !== ws && this.pluginWs.readyState === WebSocket.OPEN) {
-                  this.pluginWs.close();
+                  const active = this.describePlugin(this.activePlugin);
+                  const rejected = this.describePlugin(pluginIdentity);
+                  log(`Rejected Figma plugin ${rejected}; active plugin is ${active}`);
+                  ws.close(4004, `Active figma_editor plugin already connected: ${active}`);
+                  return;
                 }
                 this.pluginWs = ws;
+                this.activePlugin = pluginIdentity;
 
                 ws.send(JSON.stringify({ type: "handshake_ok", role }));
-                log("Figma plugin authenticated ✓");
+                log(`Figma plugin authenticated ✓ ${this.describePlugin(pluginIdentity)}`);
               } else {
                 log("Handshake failed — invalid hash");
                 ws.close(4003, "Invalid handshake");
@@ -204,6 +225,13 @@ class FigmaEditorBridge {
                   }));
                 }
               });
+            return;
+          }
+
+          // Handle peer design settings from plugin UI
+          if (msg.type === "plugin_identity_update" && this.pluginWs === ws) {
+            this.activePlugin = this.getPluginIdentity(msg);
+            log(`Figma plugin identity updated: ${this.describePlugin(this.activePlugin)}`);
             return;
           }
 
@@ -259,15 +287,17 @@ class FigmaEditorBridge {
           return;
         }
 
+        if (role === "plugin") {
+          this.rejectPendingPluginRequests(
+            ws,
+            "Figma plugin disconnected while the command was in flight; command outcome is unknown. Inspect the canvas before retrying."
+          );
+        }
+
         if (this.pluginWs === ws) {
           log("Figma plugin disconnected");
           this.pluginWs = null;
-          // Reject all pending requests
-          for (const [, pending] of this.pendingRequests) {
-            clearTimeout(pending.timeout);
-            pending.reject(new Error("Figma plugin disconnected"));
-          }
-          this.pendingRequests.clear();
+          this.activePlugin = null;
         }
       });
 
@@ -275,6 +305,35 @@ class FigmaEditorBridge {
         log("WebSocket error:", err.message);
       });
     });
+  }
+
+  private getPluginIdentity(msg: Record<string, unknown>): PluginIdentity {
+    const text = (value: unknown) => typeof value === "string" && value.trim() ? value.trim() : null;
+    return {
+      instanceId: text(msg.pluginInstanceId),
+      fileName: text(msg.fileName),
+      pageName: text(msg.pageName),
+      startedAt: text(msg.startedAt),
+    };
+  }
+
+  private describePlugin(plugin: PluginIdentity | null) {
+    if (!plugin) return "unknown plugin";
+
+    const file = plugin.fileName || "unknown file";
+    const page = plugin.pageName || "unknown page";
+    const instance = plugin.instanceId || "unknown instance";
+    return `${file} / ${page} (${instance})`;
+  }
+
+  private rejectPendingPluginRequests(pluginWs: WebSocket, message: string) {
+    for (const [id, pending] of this.pendingRequests) {
+      if (pending.pluginWs !== pluginWs) continue;
+
+      clearTimeout(pending.timeout);
+      this.pendingRequests.delete(id);
+      pending.reject(new Error(message));
+    }
   }
 
   private async connectAgentProxy(port: number) {
@@ -365,6 +424,9 @@ class FigmaEditorBridge {
       pluginConnected: this.pluginWs !== null && this.pluginWs.readyState === WebSocket.OPEN,
       agentProxyCount: this.agentSockets.size,
       queuedCommands: this.queuedCommands,
+      serverInstanceId: this.serverInstanceId,
+      serverPid: process.pid,
+      activePlugin: this.activePlugin,
     };
   }
 
@@ -387,13 +449,14 @@ class FigmaEditorBridge {
   private enqueuePluginCommand(command: string, params: Record<string, unknown>): Promise<unknown> {
     this.queuedCommands++;
     const queuedPosition = this.queuedCommands;
+    const pluginWs = this.pluginWs;
     if (queuedPosition > 1) {
       log(`Queued command '${command}' behind ${queuedPosition - 1} command(s)`);
     }
 
     const task = async () => {
       this.queuedCommands--;
-      return this.sendCommandToPlugin(command, params);
+      return this.sendCommandToPlugin(command, params, pluginWs);
     };
 
     const result = this.commandQueue.then(task, task);
@@ -401,10 +464,20 @@ class FigmaEditorBridge {
     return result;
   }
 
-  private async sendCommandToPlugin(command: string, params: Record<string, unknown>): Promise<unknown> {
-    if (!this.pluginWs || this.pluginWs.readyState !== WebSocket.OPEN) {
+  private async sendCommandToPlugin(
+    command: string,
+    params: Record<string, unknown>,
+    pluginWs: WebSocket | null
+  ): Promise<unknown> {
+    if (!pluginWs || pluginWs.readyState !== WebSocket.OPEN) {
       throw new Error(
         "Figma plugin is not connected. Please open Figma and run the figma_editor plugin first."
+      );
+    }
+
+    if (this.pluginWs !== pluginWs) {
+      throw new Error(
+        `Figma plugin connection changed before command '${command}' was sent; command was not delivered. Inspect the canvas before retrying.`
       );
     }
 
@@ -416,8 +489,8 @@ class FigmaEditorBridge {
         reject(new Error(`Command '${command}' timed out after ${COMMAND_TIMEOUT_MS}ms`));
       }, COMMAND_TIMEOUT_MS);
 
-      this.pendingRequests.set(id, { resolve, reject, timeout });
-      this.pluginWs!.send(JSON.stringify({ id, command, params }));
+      this.pendingRequests.set(id, { resolve, reject, timeout, pluginWs });
+      pluginWs.send(JSON.stringify({ id, command, params }));
     });
   }
 
